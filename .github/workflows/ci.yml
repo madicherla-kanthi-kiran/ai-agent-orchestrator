@@ -13,4 +13,5 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pytest
-      - run: python -m pytest tests -q
+      - run: python -W error -m pytest tests -v
+      - run: python scripts/benchmark.py

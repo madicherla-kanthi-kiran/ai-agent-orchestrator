@@ -13,8 +13,10 @@ class Step:
 @dataclass
 class Result:
     step: Step
-    status: str  # ok | dry-run | blocked | needs-confirmation | failed
+    status: str  # ok | dry-run | blocked | needs-confirmation | failed | budget-exceeded
     detail: str = ""
+    attempts: int = 1
+    duration_ms: float = 0.0
 
 class Decider:
     """Fast local judgment before the planner's step runs."""
@@ -53,21 +55,65 @@ class Orchestrator:
     gate: object = field(default_factory=SafetyGate)
     executor: object = field(default_factory=Executor)
     dry_run: bool = False
+    max_steps: int = 25
+    max_retries: int = 0
+    retry_delay_s: float = 0.0
     audit: list = field(default_factory=list)
+
     def run_goal(self, goal):
-        results=[]
-        for step in self.planner.plan(goal):
-            verdict=self.decider.judge(step)
-            gate=self.gate.check(step, verdict)
-            if gate!="ok":
-                r=Result(step, gate, f"decider={verdict}")
+        results = []
+        steps = self.planner.plan(goal)
+        for idx, step in enumerate(steps):
+            t0 = time.perf_counter()
+            if idx >= self.max_steps:
+                r = Result(step, "budget-exceeded", f"step limit {self.max_steps} reached", attempts=0, duration_ms=0.0)
+                self.audit.append({"ts": time.time(), "action": step.action, "status": r.status, "detail": r.detail, "attempts": 0})
+                results.append(r)
+                break
+            verdict = self.decider.judge(step)
+            gate = self.gate.check(step, verdict)
+            attempts = 0
+            if gate != "ok":
+                r = Result(step, gate, f"decider={verdict}", attempts=0)
             elif self.dry_run:
-                r=Result(step, "dry-run", "would execute")
+                r = Result(step, "dry-run", "would execute", attempts=0)
             else:
-                try: r=Result(step, "ok", self.executor.run(step))
-                except Exception as e: r=Result(step, "failed", str(e))
-            self.audit.append({"ts":time.time(),"action":step.action,"status":r.status,"detail":r.detail})
+                last_err = None
+                out = None
+                for attempt in range(self.max_retries + 1):
+                    attempts = attempt + 1
+                    try:
+                        out = self.executor.run(step)
+                        last_err = None
+                        break
+                    except Exception as exc:
+                        last_err = exc
+                        if attempt < self.max_retries and self.retry_delay_s > 0:
+                            time.sleep(self.retry_delay_s * (2 ** attempt))
+                if last_err is None:
+                    r = Result(step, "ok", str(out), attempts=attempts)
+                else:
+                    r = Result(step, "failed", str(last_err), attempts=attempts)
+            r.duration_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+            self.audit.append({
+                "ts": time.time(),
+                "action": step.action,
+                "status": r.status,
+                "detail": r.detail,
+                "attempts": r.attempts,
+                "duration_ms": r.duration_ms,
+            })
             results.append(r)
-            if r.status in ("blocked","failed"): break
+            if r.status in ("blocked", "failed", "budget-exceeded"):
+                break
         return results
-    def audit_json(self): return json.dumps(self.audit, indent=2)
+
+    def summary(self) -> dict:
+        counts: dict[str, int] = {}
+        for entry in self.audit:
+            st = entry["status"]
+            counts[st] = counts.get(st, 0) + 1
+        return {"total_events": len(self.audit), "by_status": counts}
+
+    def audit_json(self):
+        return json.dumps(self.audit, indent=2)
