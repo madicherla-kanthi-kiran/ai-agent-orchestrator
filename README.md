@@ -124,7 +124,7 @@ here); the eval pass rate is deterministic. The script exits non-zero
 if any eval case fails, so it can gate CI. `scripts/benchmark.py`
 still measures the original lightweight core.
 
-Tests: **115 passed** (`python -m pytest tests -q`), covering the
+Tests: **126 passed** (`python -m pytest tests -q`), covering the
 planner, router, tool schemas, guardrails, memory backends, audit
 chain, approval gate, eval harness, adapters and the integrated
 runtime, retrieval, critic debate, observability/API, resilience and
@@ -176,7 +176,7 @@ MIT — see LICENSE.
 
 ```text
 orchestrator/   planner, router, guardrails, approval, tools, memory, audit, evals
-tests/          pytest suites for each subsystem (115 tests)
+tests/          pytest suites for each subsystem (126 tests)
 examples/       runnable approval-flow and custom-tool examples
 benchmarks/     deterministic eval + throughput runner
 docs/           architecture, benchmarks, failure modes, ADRs
