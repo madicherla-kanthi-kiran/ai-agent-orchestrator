@@ -1,6 +1,17 @@
 # Examples
 
-- `python demo.py` — end-to-end goal execution with planner, router, guardrails and audit log.
-- `python -m orchestrator --help` — CLI entry point.
-- `python benchmarks/run_benchmark.py` — throughput check; measured results in docs/BENCHMARKS.md.
-- `python -m pytest -q` — 46 tests covering planner/router, memory/audit/approval, tools/guardrails and evals.
+Run from the repository root:
+
+```bash
+python examples/approval_flow.py
+python examples/custom_tool.py
+python demo.py
+```
+
+- `approval_flow.py` — a risky simulated send pauses for human approval,
+  resumes after approval, and verifies the hash-chained audit log.
+- `custom_tool.py` — registering a typed local tool with a JSON-schema-style
+  argument contract, then running it through planner, router and guardrails.
+
+Both examples are local and dependency-free; risky built-in tools simulate
+their action instead of sending or deleting anything.

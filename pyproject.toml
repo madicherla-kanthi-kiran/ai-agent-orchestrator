@@ -5,15 +5,37 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ai-agent-orchestrator"
 version = "1.2.0"
-description = "Planner -> Decider -> SafetyGate -> Executor orchestrator with provider fallback, execution budgets, retries, and structured audit telemetry."
+description = "Dependency-free agent orchestration: planner, router, tool registry, memory, guardrails, approval gate, hash-chained audit log and evals."
 readme = "README.md"
 license = { text = "MIT" }
-requires-python = ">=3.11"
+requires-python = ">=3.10"
+authors = [{ name = "Madicherla Kanthi Kiran" }]
+keywords = ["ai-agents", "orchestration", "guardrails", "human-in-the-loop", "audit-log", "evals"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://kanthi-kiran.vercel.app"
+Repository = "https://github.com/madicherla-kanthi-kiran/ai-agent-orchestrator"
+Issues = "https://github.com/madicherla-kanthi-kiran/ai-agent-orchestrator/issues"
 
 [project.optional-dependencies]
+dev = ["pytest"]
 langgraph = ["langgraph"]
 crewai = ["crewai"]
 mcp = ["mcp"]
+
+[tool.setuptools]
+packages = ["orchestrator"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

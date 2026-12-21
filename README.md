@@ -1,6 +1,7 @@
 # AI Agent Orchestrator
 
-[![CI](https://github.com/madicherla-kanthi-kiran/ai-agent-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/madicherla-kanthi-kiran/ai-agent-orchestrator/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/madicherla-kanthi-kiran/ai-agent-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/madicherla-kanthi-kiran/ai-agent-orchestrator/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A dependency-free Python framework for running agent tasks safely.
 A planner breaks a goal into structured steps, a router assigns each
@@ -61,6 +62,9 @@ python -m orchestrator.cli "send message to team: hi" --advanced --yes  # approv
 python -m orchestrator.cli "open notes then summarise"                  # original core
 python -m pytest tests -q
 python benchmarks/run_benchmark.py
+python examples/approval_flow.py
+python examples/custom_tool.py
+make check
 ```
 
 The demo shows the whole flow: plan → route → tool, redaction and the
@@ -166,8 +170,16 @@ MIT — see LICENSE.
 
 ```text
 orchestrator/   planner, router, guardrails, approval, tools, memory, audit, evals
-tests/          pytest suites for each subsystem
-benchmarks/     deterministic benchmark runner
-docs/           architecture, failure modes, ADRs
+tests/          pytest suites for each subsystem (46 tests)
+examples/       runnable approval-flow and custom-tool examples
+benchmarks/     deterministic eval + throughput runner
+docs/           architecture, benchmarks, failure modes, ADRs
 demo.py         end-to-end walkthrough
+Makefile        test / demo / benchmark / examples / check targets
 ```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md),
+[docs/FAILURE_MODES.md](docs/FAILURE_MODES.md),
+[examples/README.md](examples/README.md), [ROADMAP.md](ROADMAP.md) and
+[CHANGELOG.md](CHANGELOG.md).
