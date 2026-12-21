@@ -1,0 +1,29 @@
+# Example only -- copy to .github/workflows/deploy.yml after the host exists.
+# Manual trigger on purpose: deploying is a decision, not a side effect of CI.
+# Set repository variable DEPLOY_HEALTH_URL to the deployed health URL.
+# If a provider token is ever required, store it as an Actions secret and
+# reference it as ${{ secrets.PROVIDER_TOKEN }} -- never commit the value.
+name: Deploy (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-deployed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The host's Git integration performs the actual deploy; this job only
+      # proves the live URL answers. --retries covers free-tier wake-up time.
+      - name: Probe deployed health endpoint
+        run: >
+          python scripts/health_check.py
+          --url "${{ vars.DEPLOY_HEALTH_URL }}"
+          --retries 12 --retry-delay 10

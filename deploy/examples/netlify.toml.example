@@ -1,0 +1,11 @@
+# Netlify static-site example. Publish directory must contain built HTML.
+[build]
+  command = "echo 'static site: no build step'"
+  publish = "site"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"

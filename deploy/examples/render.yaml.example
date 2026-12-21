@@ -1,0 +1,13 @@
+# Render Blueprint: free Docker web service.
+# Free services spin down when idle and lose local files/state on restart;
+# see docs/DEPLOY_FREE.md. PORT is injected by Render -- do not hardcode it.
+services:
+  - type: web
+    name: ai-agent-orchestrator
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"

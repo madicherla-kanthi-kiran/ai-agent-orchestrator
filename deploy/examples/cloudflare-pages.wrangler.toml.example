@@ -1,0 +1,7 @@
+# Cloudflare Pages example. Rename the project before first deploy.
+# Static asset requests are free/unmetered on the free plan; build and
+# file-count limits still apply. A _headers file in the publish directory
+# is honoured by Cloudflare Pages and Netlify.
+name = "ai-agent-orchestrator"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "site"

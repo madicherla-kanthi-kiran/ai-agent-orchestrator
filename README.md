@@ -49,6 +49,7 @@ goal
 | `orchestrator/adapters.py` | Optional LangGraph / CrewAI / MCP adapters behind import checks |
 | `orchestrator/core.py` | Original lightweight Planner → Decider → SafetyGate → Executor, same API as v0.1 |
 | `orchestrator/providers.py` | Provider router with ordered fallback and rate-limit cooldown |
+| `orchestrator/free_lanes.py` | Groq / Cloudflare Workers AI free lanes: env-presence gating, injectable transport, cache-first `LaneRouter` with a per-run 429 hard stop (never retried, fallback to a different lane) |
 | `orchestrator/routines.py` | Saved named goals, replayed through the same gate |
 | `orchestrator/retrieval.py` | Hybrid BM25 + TF-IDF memory retrieval with reciprocal rank fusion |
 | `orchestrator/critic.py` | Multi-critic debate: proposer/critics/judge, disagreement + confidence |
@@ -124,7 +125,7 @@ here); the eval pass rate is deterministic. The script exits non-zero
 if any eval case fails, so it can gate CI. `scripts/benchmark.py`
 still measures the original lightweight core.
 
-Tests: **132 passed** (`python -m pytest tests -q`), covering the
+Tests: **144 passed** (`python -m pytest tests -q`), covering the
 planner, router, tool schemas, guardrails, memory backends, audit
 chain, approval gate, eval harness, adapters and the integrated
 runtime, retrieval, critic debate, observability/API, resilience and
@@ -172,7 +173,13 @@ with `pip install .[langgraph]`, `.[crewai]` or `.[mcp]`.
 
 Cache-first, free-provider fallback, and a labelled offline mode —
 see [docs/FREE_TIER.md](docs/FREE_TIER.md). No paid API is required
-to run the orchestrator.
+to run the orchestrator. Optional Groq (`GROQ_API_KEY`) and
+Cloudflare Workers AI (`CLOUDFLARE_ACCOUNT_ID` +
+`CLOUDFLARE_API_TOKEN`) lanes live in `orchestrator/free_lanes.py`;
+models are env-configurable (`GROQ_MODEL`, `CLOUDFLARE_AI_MODEL`)
+because free catalogues change. A 429 hard-stops that lane for the
+run — it is never retried; fallback goes to a different lane, then
+to the labelled offline response.
 
 ## License
 
@@ -182,7 +189,7 @@ MIT — see LICENSE.
 
 ```text
 orchestrator/   planner, router, guardrails, approval, tools, memory, audit, evals
-tests/          pytest suites for each subsystem (132 tests)
+tests/          pytest suites for each subsystem (144 tests)
 examples/       runnable approval-flow and custom-tool examples
 benchmarks/     deterministic eval + throughput runner
 docs/           architecture, benchmarks, failure modes, ADRs
