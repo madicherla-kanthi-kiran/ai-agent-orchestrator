@@ -7,6 +7,7 @@ standard library only. Optional LangGraph/CrewAI/MCP adapters live in
 """
 from .agent import AgentRuntime, RunReport, make_runtime
 from .checkpoint import Checkpoint, CheckpointError, CheckpointStore
+from .free_tier import FreeFirstRouter, ResponseCache, offline_response
 from .ratelimit import RateDecision, SlidingWindowLimiter, TokenBucket
 from .approval import ApprovalGate, ApprovalRequest
 from .audit import AuditLog
@@ -21,7 +22,8 @@ from .tools import Tool, ToolError, ToolRegistry, default_registry
 
 __all__ = [
     "Agent", "AgentRuntime", "ApprovalGate", "ApprovalRequest", "AuditLog",
-    "Checkpoint", "CheckpointError", "CheckpointStore", "RateDecision",
+    "Checkpoint", "CheckpointError", "CheckpointStore", "FreeFirstRouter",
+    "RateDecision", "ResponseCache", "offline_response",
     "SlidingWindowLimiter", "TokenBucket",
     "BudgetTracker", "Decider", "EvalCase", "EvalReport", "EvalRunner",
     "Executor", "GuardrailPolicy", "InMemoryMemory", "JsonFileMemory",
