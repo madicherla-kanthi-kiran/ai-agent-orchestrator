@@ -1,52 +1,58 @@
-"""Planner -> Decider -> Safety gate -> Executor, with dry-run and audit log."""
+"""Original lightweight core: Planner -> Decider -> SafetyGate -> Executor.
+
+Kept as the simple, dependency-free entry point with the same public
+API as the first version. The planner, risk classification and
+redaction now come from the shared modules, and audit entries are
+redacted before they are stored. For routing, tool schemas, memory,
+budgets and resumable approvals, use ``orchestrator.agent.AgentRuntime``.
+"""
+import json
+import time
 from dataclasses import dataclass, field
-import json, re, time
 
-RISKY = re.compile(r"\b(delete|remove|pay|send|publish|deploy|password|secret|transfer)\b", re.I)
-BLOCKED = re.compile(r"\b(rm\s+-rf|drop\s+table|format\s+disk)\b", re.I)
+from .guardrails import classify, redact
+from .models import Result, Step
+from .planner import Planner
 
-@dataclass
-class Step:
-    action: str
-    args: dict = field(default_factory=dict)
+__all__ = [
+    "Step", "Result", "Planner", "Decider", "SafetyGate", "Executor",
+    "Orchestrator",
+]
 
-@dataclass
-class Result:
-    step: Step
-    status: str  # ok | dry-run | blocked | needs-confirmation | failed | budget-exceeded
-    detail: str = ""
-    attempts: int = 1
-    duration_ms: float = 0.0
 
 class Decider:
     """Fast local judgment before the planner's step runs."""
+
     def judge(self, step):
-        text=step.action+" "+json.dumps(step.args)
-        if BLOCKED.search(text): return "blocked"
-        if RISKY.search(text): return "risky"
-        return "safe"
+        return classify(step.action + " " + json.dumps(step.args, default=str))
+
 
 class SafetyGate:
+    """Blocked actions never run; risky ones need confirmation."""
+
     def __init__(self, confirm=None):
-        self.confirm=confirm or (lambda step: False)
+        self.confirm = confirm or (lambda step: False)
+
     def check(self, step, verdict):
-        if verdict=="blocked": return "blocked"
-        if verdict=="risky" and not self.confirm(step): return "needs-confirmation"
+        if verdict == "blocked":
+            return "blocked"
+        if verdict == "risky" and not self.confirm(step):
+            return "needs-confirmation"
         return "ok"
 
-class Planner:
-    """Turns a goal into ordered steps. Swap with a model-backed planner."""
-    def plan(self, goal):
-        parts=[p.strip() for p in re.split(r"\bthen\b|;", goal) if p.strip()]
-        return [Step(action=p) for p in parts] or [Step(action=goal)]
 
 class Executor:
+    """Dispatch table of tools by first verb of the action."""
+
     def __init__(self, tools=None):
-        self.tools=tools or {}
+        self.tools = tools or {}
+
     def run(self, step):
-        fn=self.tools.get(step.action.split()[0].lower())
-        if fn: return str(fn(**step.args))
+        fn = self.tools.get(step.action.split()[0].lower()) if step.action else None
+        if fn:
+            return str(fn(**step.args))
         return f"done: {step.action}"
+
 
 @dataclass
 class Orchestrator:
@@ -62,58 +68,56 @@ class Orchestrator:
 
     def run_goal(self, goal):
         results = []
-        steps = self.planner.plan(goal)
-        for idx, step in enumerate(steps):
-            t0 = time.perf_counter()
+        for idx, step in enumerate(self.planner.plan(goal)):
+            start = time.perf_counter()
             if idx >= self.max_steps:
-                r = Result(step, "budget-exceeded", f"step limit {self.max_steps} reached", attempts=0, duration_ms=0.0)
-                self.audit.append({"ts": time.time(), "action": step.action, "status": r.status, "detail": r.detail, "attempts": 0})
-                results.append(r)
+                result = Result(step, "budget-exceeded",
+                                f"step limit {self.max_steps} reached", attempts=0)
+                self._record(result)
+                results.append(result)
                 break
             verdict = self.decider.judge(step)
             gate = self.gate.check(step, verdict)
-            attempts = 0
             if gate != "ok":
-                r = Result(step, gate, f"decider={verdict}", attempts=0)
+                result = Result(step, gate, f"decider={verdict}", attempts=0)
             elif self.dry_run:
-                r = Result(step, "dry-run", "would execute", attempts=0)
+                result = Result(step, "dry-run", "would execute", attempts=0)
             else:
-                last_err = None
-                out = None
-                for attempt in range(self.max_retries + 1):
-                    attempts = attempt + 1
+                attempts = 0
+                while True:
+                    attempts += 1
                     try:
-                        out = self.executor.run(step)
-                        last_err = None
+                        result = Result(step, "ok", redact(self.executor.run(step)),
+                                        attempts=attempts)
                         break
                     except Exception as exc:
-                        last_err = exc
-                        if attempt < self.max_retries and self.retry_delay_s > 0:
-                            time.sleep(self.retry_delay_s * (2 ** attempt))
-                if last_err is None:
-                    r = Result(step, "ok", str(out), attempts=attempts)
-                else:
-                    r = Result(step, "failed", str(last_err), attempts=attempts)
-            r.duration_ms = round((time.perf_counter() - t0) * 1000.0, 3)
-            self.audit.append({
-                "ts": time.time(),
-                "action": step.action,
-                "status": r.status,
-                "detail": r.detail,
-                "attempts": r.attempts,
-                "duration_ms": r.duration_ms,
-            })
-            results.append(r)
-            if r.status in ("blocked", "failed", "budget-exceeded"):
+                        if attempts > self.max_retries:
+                            result = Result(step, "failed", redact(str(exc)),
+                                            attempts=attempts)
+                            break
+                        if self.retry_delay_s:
+                            time.sleep(self.retry_delay_s)
+            result.duration_ms = (time.perf_counter() - start) * 1000.0
+            self._record(result)
+            results.append(result)
+            if result.status in ("blocked", "failed"):
                 break
         return results
 
-    def summary(self) -> dict:
-        counts: dict[str, int] = {}
+    def _record(self, result):
+        self.audit.append({
+            "ts": time.time(),
+            "action": redact(result.step.action),
+            "status": result.status,
+            "detail": result.detail,
+            "attempts": result.attempts,
+        })
+
+    def summary(self):
+        by_status = {}
         for entry in self.audit:
-            st = entry["status"]
-            counts[st] = counts.get(st, 0) + 1
-        return {"total_events": len(self.audit), "by_status": counts}
+            by_status[entry["status"]] = by_status.get(entry["status"], 0) + 1
+        return {"total": len(self.audit), "by_status": by_status}
 
     def audit_json(self):
         return json.dumps(self.audit, indent=2)

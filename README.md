@@ -1,63 +1,150 @@
 # AI Agent Orchestrator
 
-A small, dependency-free Python framework for running agent tasks safely:
-a planner breaks a goal into steps, a fast decider judges each step,
-a safety gate blocks or asks before risky actions, and an executor runs
-what passes. Every step lands in an audit log.
+A dependency-free Python framework for running agent tasks safely.
+A planner breaks a goal into structured steps, a router assigns each
+step to an agent and tool, guardrails and a human approval gate check
+every step before it runs, and everything lands in a tamper-evident
+audit log. The core is standard library only — no API keys, no
+network, no paid services — so the full test suite, demo and
+benchmark run anywhere Python 3.10+ runs.
 
 ## Architecture
 
 ```
-goal -> Planner -> [Decider -> SafetyGate -> Executor] per step -> audit log
-                        |
-              ProviderRouter (ordered fallback, rate-limit cooldown)
+goal
+  -> Planner        goal -> ordered steps (tool + args when recognised)
+  -> Router         step -> agent + tool, with score and reason
+  -> Guardrails     tool allowlist, argument size, step/cost budget,
+                    secret + PII redaction
+  -> Approval gate  safe runs, risky waits for a human, blocked never runs
+  -> Tool registry  arguments validated against the tool schema, then run
+  -> Memory         redacted goal/outcome stored (in-memory, JSON, SQLite)
+  -> Audit log      every transition, hash-chained, optional JSONL file
 ```
 
-- **Planner** — splits a goal into ordered steps. Swap in a model-backed
-  planner without touching the rest.
-- **Decider** — cheap local judgment (`safe` / `risky` / `blocked`) so the
-  expensive model only plans, never babysits.
-- **SafetyGate** — blocked actions never run; risky actions (send, delete,
-  pay, publish, deploy) need explicit confirmation.
-- **Executor** — dispatch table of tools by first verb; unknown verbs are
-  recorded as done with a clear detail string.
-- **ProviderRouter** — tries providers in order, cools down rate-limited
-  ones with exponential backoff, raises one clear error when all fail.
-- **Routines** — save named goals and replay them through the same gate.
-- **Dry-run** — preview every step, execute nothing.
+| Module | What it does |
+| --- | --- |
+| `orchestrator/planner.py` | Splits goals on `then`/`;`/newlines, recognises common intents (calculate, echo, count words, summarise, slugify, send, delete note), validates plans, replans around failures |
+| `orchestrator/router.py` | Deterministic keyword scoring to agents (analyst, writer, communicator, operator, generalist) with an explained decision |
+| `orchestrator/tools.py` | Tool registry with JSON-schema-style argument validation, risk labels and budget costs; built-in local tools, risky ones simulated |
+| `orchestrator/guardrails.py` | Risk classification, secret/PII redaction, allowlist/denylist policy, per-run step and cost budgets |
+| `orchestrator/approval.py` | Human approval requests for risky steps; approve/deny later and resume the step |
+| `orchestrator/memory.py` | One API over in-memory, JSON-file and SQLite backends; tags, TTL, search, redaction on write |
+| `orchestrator/audit.py` | Hash-chained audit events; tampering breaks `verify()`; optional JSONL persistence |
+| `orchestrator/evals.py` | Deterministic eval cases with per-check scoring, pass rate and mean score |
+| `orchestrator/agent.py` | `AgentRuntime` wiring all of the above together |
+| `orchestrator/adapters.py` | Optional LangGraph / CrewAI / MCP adapters behind import checks |
+| `orchestrator/core.py` | Original lightweight Planner → Decider → SafetyGate → Executor, same API as v0.1 |
+| `orchestrator/providers.py` | Provider router with ordered fallback and rate-limit cooldown |
+| `orchestrator/routines.py` | Saved named goals, replayed through the same gate |
 
 ## Quickstart
 
 ```bash
-python -m orchestrator.cli "open notes then summarise"
-python -m orchestrator.cli "open notes then send summary" --dry-run
+python demo.py                       # full walkthrough, see below
+python -m orchestrator.demo          # same demo as a module
+python -m orchestrator.cli "calculate 6 * 7 then echo done" --advanced
+python -m orchestrator.cli "send message to team: hi" --advanced        # waits for approval
+python -m orchestrator.cli "send message to team: hi" --advanced --yes  # approved
+python -m orchestrator.cli "open notes then summarise"                  # original core
 python -m pytest tests -q
-python scripts/benchmark.py
+python benchmarks/run_benchmark.py
 ```
 
-## Trade-offs
+The demo shows the whole flow: plan → route → tool, redaction and the
+allowlist blocking a tool, a risky step pausing for human approval and
+resuming after it, a blocked action stopping the plan, memory keys,
+the hash-chained audit trail, and the eval harness result.
 
-- Rule-based decider is fast and predictable but shallow; a model decider
-  can replace it behind the same interface.
-- In-memory audit log keeps the core simple; persist it for production.
-- Sequential execution is safer for side effects; parallel steps need
-  dependency tracking this version deliberately skips.
+```python
+from orchestrator import AgentRuntime, ApprovalGate
+
+runtime = AgentRuntime(approval=ApprovalGate())  # risky steps wait for a human
+report = runtime.run_goal("calculate 12 * (3 + 4) then send message to team: result ready")
+print(report.statuses)                 # ['ok', 'needs-confirmation']
+request = runtime.approval.pending()[0]
+runtime.approval.approve(request.id, decided_by="me")
+print(runtime.resume(request.id))      # executes the waiting step
+print(runtime.audit.verify())          # True — hash chain intact
+```
+
+## Safety model
+
+- **Blocked** actions (`rm -rf`, `drop table`, `format disk`) never run
+  and stop the plan.
+- **Risky** actions (send, delete, pay, publish, deploy, …) and tools
+  labelled risky need human approval. With no approver configured the
+  step waits as a pending request; a broken approver counts as denial.
+- **Guardrails** bound every run: optional tool allowlist/denylist,
+  maximum argument size, maximum steps and total cost budget.
+- **Redaction** runs before audit/memory storage and on tool output:
+  API-key shapes, bearer tokens, `password=`/`token=` values, emails,
+  phone numbers and long digit sequences (card-like numbers).
+- **Dry-run** previews steps and executes nothing.
+- Built-in `send_message` / `delete_note` tools only *simulate* the
+  action, so the approval flow can be exercised with no side effects.
+
+## Evals and benchmark (measured locally)
+
+`benchmarks/run_benchmark.py` runs 12 deterministic tasks (calculator,
+echo, word count, slugify, multi-step, summarise, risky denied,
+risky approved, delete approval, blocked plan, plain actions) and
+then measures full-runtime throughput. Latest local run:
+
+```
+pass rate: 12/12 = 100.0%  mean score: 1.00
+1000 goals (3 steps each) in 0.470s = 2127 goals/s   # full runtime incl. audit+memory
+audit events recorded: 8000 (hash chain valid: True)
+```
+
+Throughput varies by machine (roughly 1,600–2,100 goals/s observed
+here); the eval pass rate is deterministic. The script exits non-zero
+if any eval case fails, so it can gate CI. `scripts/benchmark.py`
+still measures the original lightweight core.
+
+Tests: **42 passed** (`python -m pytest tests -q`), covering the
+planner, router, tool schemas, guardrails, memory backends, audit
+chain, approval gate, eval harness, adapters and the integrated
+runtime, plus the original core/provider/routine tests.
+
+## Optional adapters
+
+LangGraph, CrewAI and MCP are **not** dependencies. If installed,
+`orchestrator.adapters` can wrap the runtime as a LangGraph node,
+expose a registry tool to CrewAI, or export registry tools as
+MCP-style definitions (`name` / `description` / `inputSchema` — that
+conversion is pure data and works without the MCP package). Missing
+libraries raise a clear `ImportError` at call time. Install extras
+with `pip install .[langgraph]`, `.[crewai]` or `.[mcp]`.
+
+## Trade-offs and limits
+
+- Planner, router and decider are rule-based: fast, predictable and
+  testable, but shallow. Each sits behind a small interface
+  (`plan(goal)`, `route(step)`, `judge(step)`) so a model-backed
+  version can replace it; guardrails, approval and budgets still
+  check every step either way.
+- A step only calls a tool when the planner produced arguments for it
+  (or the tool needs none); a bare verb with no arguments is recorded
+  as a plain completed action, matching the original core.
+- Execution is sequential. Steps carry `depends_on` indices and
+  replanning prunes dependents of a failed step, but there is no
+  parallel scheduler.
+- Memory search is substring/tag matching, not embeddings. Redaction
+  is pattern-based: it can miss unusual secret formats and may redact
+  innocent long numbers.
+- Budgets are abstract cost units per run, not money or tokens.
+- The audit hash chain detects tampering with stored events; it is
+  not a signature scheme and does not prove who wrote them.
 
 ## Failure modes
 
 - All providers down: one `ProviderError` listing each failure.
-- Blocked step: plan stops immediately, later steps never run.
-- Risky step without confirmation: recorded as `needs-confirmation`.
-- Tool exception: recorded as `failed`, plan stops, audit keeps the error.
-
-## Benchmarks (measured locally)
-
-```
-execute: 2000 goals (3 steps each) in 0.037s = 53536 goals/s
-dry-run: 2000 goals (3 steps each) in 0.033s = 61098 goals/s
-```
-
-Tests: 10 passed.
+- Blocked or failed step: plan stops, later steps never run.
+- Risky step without approval: `needs-confirmation`, resumable later.
+- Budget or allowlist violation: step `blocked` with the reason.
+- Invalid tool arguments: `failed` with the schema error, plan stops.
+- Approver raises: treated as denial, never as approval.
 
 ## License
 
