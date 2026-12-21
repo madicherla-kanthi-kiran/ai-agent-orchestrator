@@ -50,6 +50,12 @@ goal
 | `orchestrator/core.py` | Original lightweight Planner → Decider → SafetyGate → Executor, same API as v0.1 |
 | `orchestrator/providers.py` | Provider router with ordered fallback and rate-limit cooldown |
 | `orchestrator/routines.py` | Saved named goals, replayed through the same gate |
+| `orchestrator/retrieval.py` | Hybrid BM25 + TF-IDF memory retrieval with reciprocal rank fusion |
+| `orchestrator/critic.py` | Multi-critic debate: proposer/critics/judge, disagreement + confidence |
+| `orchestrator/observability.py` | Traces/spans, counters, histograms, latency percentiles, JSON export |
+| `orchestrator/api.py` | Stdlib HTTP JSON API + dashboard (`/health` `/metrics` `/traces` `/run`) |
+| `orchestrator/resilience.py` | Deterministic retry/backoff, circuit breaker, token-cost budget, timeout |
+| `orchestrator/dag.py` | Parallel DAG scheduler: dependencies, cycle detection, critical path |
 
 ## Quickstart
 
@@ -118,10 +124,11 @@ here); the eval pass rate is deterministic. The script exits non-zero
 if any eval case fails, so it can gate CI. `scripts/benchmark.py`
 still measures the original lightweight core.
 
-Tests: **46 passed** (`python -m pytest tests -q`), covering the
+Tests: **115 passed** (`python -m pytest tests -q`), covering the
 planner, router, tool schemas, guardrails, memory backends, audit
 chain, approval gate, eval harness, adapters and the integrated
-runtime, plus the original core/provider/routine tests.
+runtime, retrieval, critic debate, observability/API, resilience and
+DAG scheduling, plus the original core/provider/routine tests.
 
 ## Optional adapters
 
@@ -143,9 +150,8 @@ with `pip install .[langgraph]`, `.[crewai]` or `.[mcp]`.
 - A step only calls a tool when the planner produced arguments for it
   (or the tool needs none); a bare verb with no arguments is recorded
   as a plain completed action, matching the original core.
-- Execution is sequential. Steps carry `depends_on` indices and
-  replanning prunes dependents of a failed step, but there is no
-  parallel scheduler.
+- `AgentRuntime` executes plan steps sequentially; `orchestrator/dag.py`
+  provides a separate parallel DAG scheduler for dependency graphs.
 - Memory search is substring/tag matching, not embeddings. Redaction
   is pattern-based: it can miss unusual secret formats and may redact
   innocent long numbers.
@@ -170,7 +176,7 @@ MIT — see LICENSE.
 
 ```text
 orchestrator/   planner, router, guardrails, approval, tools, memory, audit, evals
-tests/          pytest suites for each subsystem (46 tests)
+tests/          pytest suites for each subsystem (115 tests)
 examples/       runnable approval-flow and custom-tool examples
 benchmarks/     deterministic eval + throughput runner
 docs/           architecture, benchmarks, failure modes, ADRs
