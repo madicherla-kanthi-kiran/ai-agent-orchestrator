@@ -1,5 +1,7 @@
 # AI Agent Orchestrator
 
+[![CI](https://github.com/madicherla-kanthi-kiran/ai-agent-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/madicherla-kanthi-kiran/ai-agent-orchestrator/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A dependency-free Python framework for running agent tasks safely.
 A planner breaks a goal into structured steps, a router assigns each
 step to an agent and tool, guardrails and a human approval gate check
@@ -9,6 +11,16 @@ network, no paid services — so the full test suite, demo and
 benchmark run anywhere Python 3.10+ runs.
 
 ## Architecture
+
+```mermaid
+flowchart LR
+    Goal --> Planner --> Router --> Guardrails --> Approval{Approval gate}
+    Approval -->|safe / approved| Tools[Tool registry]
+    Approval -->|risky| Human[Human review] --> Approval
+    Approval -->|blocked| Stop[Never runs]
+    Tools --> Memory[(Memory: in-memory / JSON / SQLite)]
+    Tools --> Audit[Hash-chained audit log]
+```
 
 ```
 goal
@@ -102,7 +114,7 @@ here); the eval pass rate is deterministic. The script exits non-zero
 if any eval case fails, so it can gate CI. `scripts/benchmark.py`
 still measures the original lightweight core.
 
-Tests: **42 passed** (`python -m pytest tests -q`), covering the
+Tests: **46 passed** (`python -m pytest tests -q`), covering the
 planner, router, tool schemas, guardrails, memory backends, audit
 chain, approval gate, eval harness, adapters and the integrated
 runtime, plus the original core/provider/routine tests.
@@ -149,3 +161,13 @@ with `pip install .[langgraph]`, `.[crewai]` or `.[mcp]`.
 ## License
 
 MIT — see LICENSE.
+
+## Repository layout
+
+```text
+orchestrator/   planner, router, guardrails, approval, tools, memory, audit, evals
+tests/          pytest suites for each subsystem
+benchmarks/     deterministic benchmark runner
+docs/           architecture, failure modes, ADRs
+demo.py         end-to-end walkthrough
+```
