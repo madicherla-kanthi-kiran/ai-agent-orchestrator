@@ -6,6 +6,8 @@ standard library only. Optional LangGraph/CrewAI/MCP adapters live in
 ``orchestrator.adapters`` and are never required.
 """
 from .agent import AgentRuntime, RunReport, make_runtime
+from .checkpoint import Checkpoint, CheckpointError, CheckpointStore
+from .ratelimit import RateDecision, SlidingWindowLimiter, TokenBucket
 from .approval import ApprovalGate, ApprovalRequest
 from .audit import AuditLog
 from .core import Decider, Executor, Orchestrator, SafetyGate
@@ -19,6 +21,8 @@ from .tools import Tool, ToolError, ToolRegistry, default_registry
 
 __all__ = [
     "Agent", "AgentRuntime", "ApprovalGate", "ApprovalRequest", "AuditLog",
+    "Checkpoint", "CheckpointError", "CheckpointStore", "RateDecision",
+    "SlidingWindowLimiter", "TokenBucket",
     "BudgetTracker", "Decider", "EvalCase", "EvalReport", "EvalRunner",
     "Executor", "GuardrailPolicy", "InMemoryMemory", "JsonFileMemory",
     "Orchestrator", "Plan", "Planner", "Result", "Router", "RunReport",
