@@ -11,6 +11,24 @@ audit log. The core is standard library only — no API keys, no
 network, no paid services — so the full test suite, demo and
 benchmark run anywhere Python 3.10+ runs.
 
+## Problem
+
+Agent frameworks usually hand a model direct tool access and hope the
+prompt keeps it safe. One bad step — a destructive command, an
+unapproved send, a runaway loop, a secret copied into a log — is
+enough to cause real damage, and afterwards there is often no
+reliable record of what ran or why.
+
+This project explores the opposite default: every step is planned,
+routed, checked against guardrails and budgets, and gated by human
+approval when it is risky, before any tool runs. Blocked actions
+never execute, secrets and PII are redacted before storage, and each
+transition is written to a hash-chained audit log that can be
+verified later. Because the core is deterministic and
+dependency-free, that safety behaviour is fully testable offline —
+145 tests, no API keys — instead of depending on a live model
+behaving well.
+
 ## Architecture
 
 ```mermaid
@@ -125,7 +143,7 @@ here); the eval pass rate is deterministic. The script exits non-zero
 if any eval case fails, so it can gate CI. `scripts/benchmark.py`
 still measures the original lightweight core.
 
-Tests: **144 passed** (`python -m pytest tests -q`), covering the
+Tests: **145 passed** (`python -m pytest tests -q`), covering the
 planner, router, tool schemas, guardrails, memory backends, audit
 chain, approval gate, eval harness, adapters and the integrated
 runtime, retrieval, critic debate, observability/API, resilience and
@@ -189,7 +207,7 @@ MIT — see LICENSE.
 
 ```text
 orchestrator/   planner, router, guardrails, approval, tools, memory, audit, evals
-tests/          pytest suites for each subsystem (144 tests)
+tests/          pytest suites for each subsystem (145 tests)
 examples/       runnable approval-flow and custom-tool examples
 benchmarks/     deterministic eval + throughput runner
 docs/           architecture, benchmarks, failure modes, ADRs

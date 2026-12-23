@@ -1,4 +1,12 @@
-"""Runnable example: a risky step waits, then resumes after approval."""
+"""Runnable example: a risky step waits, then resumes after approval.
+
+Run from the repository root:  python examples/approval_flow.py
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from orchestrator import AgentRuntime, ApprovalGate
 
 

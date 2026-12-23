@@ -1,4 +1,12 @@
-"""Runnable example: register a typed local tool and run it safely."""
+"""Runnable example: register a typed local tool and run it safely.
+
+Run from the repository root:  python examples/custom_tool.py
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from orchestrator import AgentRuntime, Tool
 
 
