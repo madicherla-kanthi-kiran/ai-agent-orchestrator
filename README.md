@@ -26,7 +26,7 @@ never execute, secrets and PII are redacted before storage, and each
 transition is written to a hash-chained audit log that can be
 verified later. Because the core is deterministic and
 dependency-free, that safety behaviour is fully testable offline —
-145 tests, no API keys — instead of depending on a live model
+164 tests, no API keys — instead of depending on a live model
 behaving well.
 
 ## Architecture
@@ -75,6 +75,7 @@ goal
 | `orchestrator/api.py` | Stdlib HTTP JSON API + dashboard (`/health` `/metrics` `/traces` `/run`) |
 | `orchestrator/resilience.py` | Deterministic retry/backoff, circuit breaker, token-cost budget, timeout |
 | `orchestrator/dag.py` | Parallel DAG scheduler: dependencies, cycle detection, critical path |
+| `orchestrator/mcp_gateway.py` | Opt-in identity-aware gateway: hashed API keys, per-identity tool allowlist + max risk, per-identity/per-tool rate limits, every decision audited (arg keys only) |
 
 ## Quickstart
 
@@ -89,6 +90,7 @@ python -m pytest tests -q
 python benchmarks/run_benchmark.py
 python examples/approval_flow.py
 python examples/custom_tool.py
+python examples/mcp_gateway.py
 make check
 ```
 
@@ -143,11 +145,11 @@ here); the eval pass rate is deterministic. The script exits non-zero
 if any eval case fails, so it can gate CI. `scripts/benchmark.py`
 still measures the original lightweight core.
 
-Tests: **145 passed** (`python -m pytest tests -q`), covering the
+Tests: **164 passed** (`python -m pytest tests -q`), covering the
 planner, router, tool schemas, guardrails, memory backends, audit
 chain, approval gate, eval harness, adapters and the integrated
 runtime, retrieval, critic debate, observability/API, resilience and
-DAG scheduling, plus the original core/provider/routine tests.
+DAG scheduling and the identity-aware gateway, plus the original core/provider/routine tests.
 
 ## Optional adapters
 
@@ -207,7 +209,7 @@ MIT — see LICENSE.
 
 ```text
 orchestrator/   planner, router, guardrails, approval, tools, memory, audit, evals
-tests/          pytest suites for each subsystem (145 tests)
+tests/          pytest suites for each subsystem (164 tests)
 examples/       runnable approval-flow and custom-tool examples
 benchmarks/     deterministic eval + throughput runner
 docs/           architecture, benchmarks, failure modes, ADRs

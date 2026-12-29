@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Added `orchestrator/mcp_gateway.py`: opt-in identity-aware gateway
+  in front of the tool registry — hashed API keys (generic auth
+  errors, revocation, expiry), per-identity tool allowlist and
+  maximum tool risk, per-identity and per-tool sliding-window rate
+  limits, and a hash-chained audit record of every decision
+  (argument keys only, never values or keys). MCP / JSON-RPC-shaped
+  `tools/list` / `tools/call` dispatch, demo in
+  `examples/mcp_gateway.py`, docs in `docs/MCP_GATEWAY.md`
+  (164 tests total).
+
 - Fixed `examples/approval_flow.py` and `examples/custom_tool.py`
   crashing with `ModuleNotFoundError` when run from the repository
   root as documented; added a regression test that runs every

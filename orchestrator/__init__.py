@@ -9,6 +9,10 @@ from .agent import AgentRuntime, RunReport, make_runtime
 from .checkpoint import Checkpoint, CheckpointError, CheckpointStore
 from .free_lanes import FREE_LANES, FreeLane, LaneRouter, available_lanes
 from .free_tier import FreeFirstRouter, ResponseCache, offline_response
+from .mcp_gateway import (
+    GatewayError, GatewayIdentity, GatewayResult, McpGateway,
+    generate_api_key, hash_api_key,
+)
 from .ratelimit import RateDecision, SlidingWindowLimiter, TokenBucket
 from .approval import ApprovalGate, ApprovalRequest
 from .audit import AuditLog
@@ -25,6 +29,8 @@ __all__ = [
     "Agent", "AgentRuntime", "ApprovalGate", "ApprovalRequest", "AuditLog",
     "Checkpoint", "CheckpointError", "CheckpointStore", "FREE_LANES",
     "FreeFirstRouter", "FreeLane", "LaneRouter", "available_lanes",
+    "GatewayError", "GatewayIdentity", "GatewayResult", "McpGateway",
+    "generate_api_key", "hash_api_key",
     "RateDecision", "ResponseCache", "offline_response",
     "SlidingWindowLimiter", "TokenBucket",
     "BudgetTracker", "Decider", "EvalCase", "EvalReport", "EvalRunner",
